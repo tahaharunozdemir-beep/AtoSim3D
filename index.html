@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D Orbital Goruntuleiyci</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0a0a1a;color:#e0e0e0;font-family:'Segoe UI',system-ui,sans-serif;overflow-x:hidden}
+#app{width:100vw;min-height:100vh}
+
+/* ===== PERIODIC TABLE VIEW ===== */
+#periodic-view{padding:20px;display:flex;flex-direction:column;align-items:center;min-height:100vh}
+#periodic-view h1{font-size:1.8rem;margin-bottom:8px;background:linear-gradient(135deg,#4fc3f7,#ab47bc);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:700;letter-spacing:1px}
+#periodic-view .subtitle{font-size:0.85rem;color:#888;margin-bottom:18px}
+#pt-grid{display:grid;grid-template-columns:repeat(18,1fr);grid-template-rows:repeat(10,1fr);gap:2px;max-width:1200px;width:100%}
+.el-cell{
+  aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  border-radius:4px;cursor:pointer;transition:all .2s;position:relative;
+  font-size:0.65rem;padding:2px;border:1px solid rgba(255,255,255,0.05)
+}
+.el-cell:hover{transform:scale(1.3);z-index:10;box-shadow:0 0 15px rgba(255,255,255,0.3)}
+.el-cell .z{font-size:0.5rem;opacity:0.7;position:absolute;top:2px;left:3px}
+.el-cell .sym{font-size:0.9rem;font-weight:700;line-height:1.1}
+.el-cell .nm{font-size:0.4rem;opacity:0.6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.el-placeholder{display:flex;align-items:center;justify-content:center;font-size:0.55rem;color:#666;border-radius:4px;background:rgba(255,255,255,0.02)}
+
+/* Category Colors */
+.cat-am{background:rgba(255,107,107,0.25);border-color:rgba(255,107,107,0.4)!important;color:#ff9a9a}
+.cat-ae{background:rgba(255,169,77,0.25);border-color:rgba(255,169,77,0.4)!important;color:#ffbf7a}
+.cat-tm{background:rgba(255,212,59,0.2);border-color:rgba(255,212,59,0.35)!important;color:#ffe066}
+.cat-pt{background:rgba(105,219,124,0.2);border-color:rgba(105,219,124,0.35)!important;color:#8ae69c}
+.cat-ml{background:rgba(78,205,196,0.2);border-color:rgba(78,205,196,0.35)!important;color:#6ee0d8}
+.cat-rn{background:rgba(102,217,232,0.2);border-color:rgba(102,217,232,0.35)!important;color:#80e5f0}
+.cat-hl{background:rgba(116,192,252,0.25);border-color:rgba(116,192,252,0.4)!important;color:#9ad0ff}
+.cat-ng{background:rgba(177,151,252,0.25);border-color:rgba(177,151,252,0.4)!important;color:#c4b0ff}
+.cat-ln{background:rgba(247,131,172,0.2);border-color:rgba(247,131,172,0.35)!important;color:#f9a0be}
+.cat-ac{background:rgba(229,153,247,0.2);border-color:rgba(229,153,247,0.35)!important;color:#e8b0f7}
+.cat-uk{background:rgba(173,181,189,0.15);border-color:rgba(173,181,189,0.3)!important;color:#c0c6cc}
+
+/* Legend */
+#legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;justify-content:center}
+#legend span{font-size:0.65rem;padding:3px 8px;border-radius:3px}
+
+/* ===== ORBITAL VIEW ===== */
+#orbital-view{display:none;width:100vw;height:100vh;position:fixed;top:0;left:0;background:#080818}
+#orbital-view.active{display:block}
+#back-btn{
+  position:absolute;top:15px;left:15px;z-index:100;
+  background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);
+  color:#ccc;padding:8px 18px;border-radius:6px;cursor:pointer;font-size:0.85rem;
+  transition:all .2s;backdrop-filter:blur(8px)
+}
+#back-btn:hover{background:rgba(255,255,255,0.15);color:#fff}
+#three-container{width:100%;height:100%;position:absolute;top:0;left:0}
+#three-container canvas{display:block;width:100%;height:100%}
+
+/* Info Panel */
+#info-panel{
+  position:absolute;top:15px;right:15px;z-index:100;
+  width:300px;background:rgba(10,10,30,0.88);
+  border:1px solid rgba(255,255,255,0.1);border-radius:12px;
+  padding:18px;backdrop-filter:blur(12px);
+  max-height:calc(100vh - 30px);overflow-y:auto
+}
+#info-panel .el-header{display:flex;align-items:center;gap:15px;margin-bottom:15px}
+#info-panel .el-symbol-box{
+  width:65px;height:65px;border-radius:10px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;font-size:2rem;font-weight:700
+}
+#info-panel .el-name{font-size:1.2rem;font-weight:600}
+#info-panel .el-z{font-size:0.8rem;color:#888}
+#info-panel .info-row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.05);font-size:0.8rem}
+#info-panel .info-row .label{color:#888}
+#info-panel .info-row .value{color:#ddd;font-weight:500}
+#info-panel .natural-form{
+  margin-top:12px;padding:10px;border-radius:8px;
+  background:rgba(79,195,247,0.1);border:1px solid rgba(79,195,247,0.2);
+  text-align:center
+}
+#info-panel .natural-form .nf-label{font-size:0.7rem;color:#4fc3f7;margin-bottom:4px}
+#info-panel .natural-form .nf-value{font-size:1.4rem;font-weight:700;color:#e0f7fa}
+
+/* Orbital Selector */
+#orbital-selector{
+  position:absolute;bottom:15px;left:50%;transform:translateX(-50%);z-index:100;
+  display:flex;gap:6px;flex-wrap:wrap;justify-content:center;
+  background:rgba(10,10,30,0.8);padding:10px 15px;border-radius:10px;
+  border:1px solid rgba(255,255,255,0.1);backdrop-filter:blur(8px);
+  max-width:90vw
+}
+.orb-btn{
+  padding:6px 14px;border-radius:6px;border:1px solid rgba(255,255,255,0.15);
+  background:rgba(255,255,255,0.05);color:#ccc;cursor:pointer;
+  font-size:0.8rem;font-weight:500;transition:all .2s
+}
+.orb-btn:hover{background:rgba(255,255,255,0.12);color:#fff}
+.orb-btn.active{background:rgba(79,195,247,0.25);border-color:rgba(79,195,247,0.5);color:#4fc3f7}
+
+/* Sub-orbital nav */
+#sub-orbital-nav{
+  position:absolute;bottom:70px;left:50%;transform:translateX(-50%);z-index:100;
+  display:flex;align-items:center;gap:10px;
+  background:rgba(10,10,30,0.8);padding:8px 15px;border-radius:8px;
+  border:1px solid rgba(255,255,255,0.1);backdrop-filter:blur(8px)
+}
+#sub-orbital-nav button{
+  width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,0.2);
+  background:rgba(255,255,255,0.05);color:#ccc;cursor:pointer;font-size:1rem;
+  display:flex;align-items:center;justify-content:center;transition:all .2s
+}
+#sub-orbital-nav button:hover{background:rgba(255,255,255,0.15)}
+#sub-all{font-size:0.7rem;border-radius:6px;width:auto;padding:0 10px}
+#sub-all.active{background:rgba(79,195,247,0.25);border-color:rgba(79,195,247,0.5);color:#4fc3f7}
+#sub-orbital-label{font-size:0.9rem;font-weight:600;min-width:80px;text-align:center;color:#e0e0e0}
+
+/* Responsive */
+@media(max-width:900px){
+  #info-panel{width:240px;padding:12px;font-size:0.75rem}
+  .el-cell .sym{font-size:0.7rem}
+  .el-cell{font-size:0.55rem}
+}
+@media(max-width:600px){
+  #info-panel{width:100%;right:0;top:auto;bottom:80px;border-radius:12px 12px 0 0;max-height:40vh}
+  #pt-grid{gap:1px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="periodic-view">
+    <h1>3D Orbital Goruntuleiyci</h1>
+    <p class="subtitle">Bir element secin ve 3D orbital yapisini kesfet</p>
+    <div id="pt-grid"></div>
+    <div id="legend"></div>
+  </div>
+  <div id="orbital-view">
+    <button id="back-btn">&#8592; Periyodik Tablo</button>
+    <div id="three-container"></div>
+    <div id="info-panel"></div>
+    <div id="orbital-selector"></div>
+    <div id="sub-orbital-nav" style="display:none">
+      <button id="sub-prev">&#9664;</button>
+      <span id="sub-orbital-label"></span>
+      <button id="sub-next">&#9654;</button>
+      <button id="sub-all" title="Tumunu goster">&#8860;</button>
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ==================== ELEMENT DATA ====================
+const ELEMENTS = [
+  [1,'H','Hidrojen','rn',1,1],[2,'He','Helyum','ng',1,18],
+  [3,'Li','Lityum','am',2,1],[4,'Be','Berilyum','ae',2,2],[5,'B','Bor','ml',2,13],[6,'C','Karbon','rn',2,14],[7,'N','Azot','rn',2,15],[8,'O','Oksijen','rn',2,16],[9,'F','Flor','hl',2,17],[10,'Ne','Neon','ng',2,18],
+  [11,'Na','Sodyum','am',3,1],[12,'Mg','Magnezyum','ae',3,2],[13,'Al','Aluminyum','pt',3,13],[14,'Si','Silisyum','ml',3,14],[15,'P','Fosfor','rn',3,15],[16,'S','Kukurt','rn',3,16],[17,'Cl','Klor','hl',3,17],[18,'Ar','Argon','ng',3,18],
+  [19,'K','Potasyum','am',4,1],[20,'Ca','Kalsiyum','ae',4,2],[21,'Sc','Skandiyum','tm',4,3],[22,'Ti','Titanyum','tm',4,4],[23,'V','Vanadyum','tm',4,5],[24,'Cr','Krom','tm',4,6],[25,'Mn','Manganez','tm',4,7],[26,'Fe','Demir','tm',4,8],[27,'Co','Kobalt','tm',4,9],[28,'Ni','Nikel','tm',4,10],[29,'Cu','Bakir','tm',4,11],[30,'Zn','Cinko','tm',4,12],[31,'Ga','Galyum','pt',4,13],[32,'Ge','Germanyum','ml',4,14],[33,'As','Arsenik','ml',4,15],[34,'Se','Selenyum','rn',4,16],[35,'Br','Brom','hl',4,17],[36,'Kr','Kripton','ng',4,18],
+  [37,'Rb','Rubidyum','am',5,1],[38,'Sr','Stronsiyum','ae',5,2],[39,'Y','Itriyum','tm',5,3],[40,'Zr','Zirkonyum','tm',5,4],[41,'Nb','Niyobyum','tm',5,5],[42,'Mo','Molibden','tm',5,6],[43,'Tc','Teknesyum','tm',5,7],[44,'Ru','Rutenyum','tm',5,8],[45,'Rh','Rodyum','tm',5,9],[46,'Pd','Paladyum','tm',5,10],[47,'Ag','Gumus','tm',5,11],[48,'Cd','Kadmiyum','tm',5,12],[49,'In','Indiyum','pt',5,13],[50,'Sn','Kalay','pt',5,14],[51,'Sb','Antimon','ml',5,15],[52,'Te','Tellur','ml',5,16],[53,'I','Iyot','hl',5,17],[54,'Xe','Ksenon','ng',5,18],
+  [55,'Cs','Sezyum','am',6,1],[56,'Ba','Baryum','ae',6,2],
+  [72,'Hf','Hafniyum','tm',6,4],[73,'Ta','Tantal','tm',6,5],[74,'W','Tungsten','tm',6,6],[75,'Re','Renyum','tm',6,7],[76,'Os','Osmiyum','tm',6,8],[77,'Ir','Iridyum','tm',6,9],[78,'Pt','Platin','tm',6,10],[79,'Au','Altin','tm',6,11],[80,'Hg','Civa','tm',6,12],[81,'Tl','Talyum','pt',6,13],[82,'Pb','Kursun','pt',6,14],[83,'Bi','Bizmut','pt',6,15],[84,'Po','Polonyum','pt',6,16],[85,'At','Astatin','hl',6,17],[86,'Rn','Radon','ng',6,18],
+  [57,'La','Lantan','ln',9,3],[58,'Ce','Seryum','ln',9,4],[59,'Pr','Praseodimyum','ln',9,5],[60,'Nd','Neodimyum','ln',9,6],[61,'Pm','Prometyum','ln',9,7],[62,'Sm','Samaryum','ln',9,8],[63,'Eu','Evropiyum','ln',9,9],[64,'Gd','Gadolinyum','ln',9,10],[65,'Tb','Terbiyum','ln',9,11],[66,'Dy','Disprosyum','ln',9,12],[67,'Ho','Holmiyum','ln',9,13],[68,'Er','Erbiyum','ln',9,14],[69,'Tm','Tulyum','ln',9,15],[70,'Yb','Iterbiyum','ln',9,16],[71,'Lu','Lutesyum','ln',9,17],
+  [87,'Fr','Fransiyum','am',7,1],[88,'Ra','Radyum','ae',7,2],
+  [104,'Rf','Rutherfordyum','tm',7,4],[105,'Db','Dubniyum','tm',7,5],[106,'Sg','Seaborgiyum','tm',7,6],[107,'Bh','Bohryum','tm',7,7],[108,'Hs','Hassiyum','tm',7,8],[109,'Mt','Maytneryum','uk',7,9],[110,'Ds','Darmstadyum','uk',7,10],[111,'Rg','Rontgenyum','uk',7,11],[112,'Cn','Kopernisyum','tm',7,12],[113,'Nh','Nihonyum','uk',7,13],[114,'Fl','Flerovyum','uk',7,14],[115,'Mc','Moskovyum','uk',7,15],[116,'Lv','Livermoryum','uk',7,16],[117,'Ts','Tennessine','uk',7,17],[118,'Og','Oganeson','uk',7,18],
+  [89,'Ac','Aktinyum','ac',10,3],[90,'Th','Toryum','ac',10,4],[91,'Pa','Protaktinyum','ac',10,5],[92,'U','Uranyum','ac',10,6],[93,'Np','Neptunyum','ac',10,7],[94,'Pu','Plutonyum','ac',10,8],[95,'Am','Amerikyum','ac',10,9],[96,'Cm','Kuriyum','ac',10,10],[97,'Bk','Berkelyum','ac',10,11],[98,'Cf','Kaliforniyum','ac',10,12],[99,'Es','Aynstaynyum','ac',10,13],[100,'Fm','Fermiyum','ac',10,14],[101,'Md','Mendelevyum','ac',10,15],[102,'No','Nobelyum','ac',10,16],[103,'Lr','Lavrensiyum','ac',10,17]
+].map(e => ({z:e[0], symbol:e[1], name:e[2], cat:e[3], row:e[4], col:e[5]}));
+
+const elMap = {};
+ELEMENTS.forEach(e => elMap[e.z] = e);
+
+// Natural forms
+const NATURAL = {
+  1:'H\u2082',2:'He',3:'Li',4:'Be',5:'B',6:'C (grafit)',7:'N\u2082',8:'O\u2082',9:'F\u2082',10:'Ne',
+  11:'Na',12:'Mg',13:'Al',14:'SiO\u2082',15:'P\u2084',16:'S\u2088',17:'Cl\u2082',18:'Ar',
+  19:'K',20:'CaCO\u2083',21:'Sc\u2082O\u2083',22:'TiO\u2082',23:'V\u2082O\u2085',24:'FeCr\u2082O\u2084',
+  25:'MnO\u2082',26:'Fe\u2082O\u2083',27:'CoAsS',28:'NiS',29:'Cu',30:'ZnS',
+  31:'Ga',32:'GeO\u2082',33:'As\u2084',34:'Se',35:'Br\u2082',36:'Kr',
+  37:'Rb',38:'SrSO\u2084',39:'Y\u2082O\u2083',40:'ZrSiO\u2084',41:'FeNb\u2082O\u2086',42:'MoS\u2082',
+  43:'Tc (yapay)',44:'Ru',45:'Rh',46:'Pd',47:'Ag',48:'CdS',
+  49:'In',50:'SnO\u2082',51:'Sb\u2082S\u2083',52:'Te',53:'I\u2082',54:'Xe',
+  55:'Cs',56:'BaSO\u2084',57:'La',58:'Ce',59:'Pr',60:'Nd',
+  61:'Pm (yapay)',62:'Sm',63:'Eu',64:'Gd',65:'Tb',66:'Dy',67:'Ho',68:'Er',69:'Tm',70:'Yb',71:'Lu',
+  72:'HfO\u2082',73:'Ta',74:'WO\u2083',75:'Re',76:'Os',77:'Ir',78:'Pt',79:'Au',80:'HgS',
+  81:'Tl',82:'PbS',83:'Bi',84:'Po',85:'At',86:'Rn',
+  87:'Fr',88:'Ra',89:'Ac',90:'ThO\u2082',91:'Pa',92:'UO\u2082',
+  93:'Np (yapay)',94:'Pu (yapay)',95:'Am (yapay)',96:'Cm (yapay)',
+  97:'Bk (yapay)',98:'Cf (yapay)',99:'Es (yapay)',100:'Fm (yapay)',
+  101:'Md (yapay)',102:'No (yapay)',103:'Lr (yapay)',
+  104:'Rf (yapay)',105:'Db (yapay)',106:'Sg (yapay)',107:'Bh (yapay)',108:'Hs (yapay)',
+  109:'Mt (yapay)',110:'Ds (yapay)',111:'Rg (yapay)',112:'Cn (yapay)',
+  113:'Nh (yapay)',114:'Fl (yapay)',115:'Mc (yapay)',116:'Lv (yapay)',117:'Ts (yapay)',118:'Og (yapay)'
+};
+
+const CAT_NAMES = {
+  am:'Alkali Metal',ae:'Toprak Alkali Metal',tm:'Gecis Metali',pt:'Gecis Sonrasi Metal',
+  ml:'Metaloid',rn:'Ametal',hl:'Halojen',ng:'Soygaz',ln:'Lantanit',ac:'Aktinit',uk:'Bilinmiyor'
+};
+
+// ==================== ELECTRON CONFIGURATION ====================
+const AUFBAU = [
+  [1,'s',2],[2,'s',2],[2,'p',6],[3,'s',2],[3,'p',6],[4,'s',2],[3,'d',10],[4,'p',6],
+  [5,'s',2],[4,'d',10],[5,'p',6],[6,'s',2],[4,'f',14],[5,'d',10],[6,'p',6],
+  [7,'s',2],[5,'f',14],[6,'d',10],[7,'p',6]
+];
+
+const CONFIG_OVERRIDES = {
+  24:'1s2 2s2 2p6 3s2 3p6 4s1 3d5',
+  29:'1s2 2s2 2p6 3s2 3p6 4s1 3d10',
+  41:'1s2 2s2 2p6 3s2 3p6 4s2 3d10 4p6 5s1 4d4',
+  42:'1s2 2s2 2p6 3s2 3p6 4s2 3d10 4p6 5s1 4d5',
+  44:'1s2 2s2 2p6 3s2 3p6 4s2 3d10 4p6 5s1 4d7',
+  45:'1s2 2s2 2p6 3s2 3p6 4s2 3d10 4p6 5s1 4d8',
+  46:'1s2 2s2 2p6 3s2 3p6 4s2 3d10 4p6 4d10',
+  47:'1s2 2s2 2p6 3s2 3p6 4s2 3d10 4p6 5s1 4d10',
+  78:'1s2 2s2 2p6 3s2 3p6 4s2 3d10 4p6 5s2 4d10 5p6 6s1 4f14 5d9',
+  79:'1s2 2s2 2p6 3s2 3p6 4s2 3d10 4p6 5s2 4d10 5p6 6s1 4f14 5d10'
+};
+
+function getElectronConfig(z) {
+  if (CONFIG_OVERRIDES[z]) return CONFIG_OVERRIDES[z];
+  let remaining = z;
+  const parts = [];
+  for (const [n, l, max] of AUFBAU) {
+    if (remaining <= 0) break;
+    const count = Math.min(remaining, max);
+    parts.push(`${n}${l}${count}`);
+    remaining -= count;
+  }
+  return parts.join(' ');
+}
+
+function getOccupiedOrbitals(z) {
+  const config = getElectronConfig(z);
+  const orbitals = [];
+  const regex = /(\d)([spdf])(\d+)/g;
+  let match;
+  while ((match = regex.exec(config)) !== null) {
+    const n = parseInt(match[1]);
+    const lChar = match[2];
+    const electrons = parseInt(match[3]);
+    const l = {s:0,p:1,d:2,f:3}[lChar];
+    orbitals.push({n, l, lChar, electrons, label:`${n}${lChar}`});
+  }
+  return orbitals;
+}
+
+// ==================== SPHERICAL HARMONICS ====================
+// Real solid harmonics (normalized) - these define the angular shape of atomic orbitals
+// Each function Y_l^m(theta, phi) is a solution to the angular part of the Schrodinger equation
+function realY(l, m, theta, phi) {
+  const ct = Math.cos(theta), st = Math.sin(theta);
+  switch(l) {
+    case 0: // s orbital: spherical symmetry
+      return 0.2821; // 1/(2*sqrt(pi))
+    case 1: // p orbitals: dumbbell shapes
+      switch(m) {
+        case 0:  return 0.4886 * ct;                    // pz ~ cos(theta)
+        case 1:  return 0.4886 * st * Math.cos(phi);    // px ~ sin(theta)*cos(phi)
+        case -1: return 0.4886 * st * Math.sin(phi);    // py ~ sin(theta)*sin(phi)
+      }
+      break;
+    case 2: // d orbitals: clover/donut shapes
+      switch(m) {
+        case 0:  return 0.3154 * (3*ct*ct - 1);                       // dz2
+        case 1:  return 1.0925 * st * ct * Math.cos(phi);             // dxz
+        case -1: return 1.0925 * st * ct * Math.sin(phi);             // dyz
+        case 2:  return 0.5463 * st*st * Math.cos(2*phi);             // dx2-y2
+        case -2: return 0.5463 * st*st * Math.sin(2*phi);             // dxy
+      }
+      break;
+    case 3: // f orbitals: complex multi-lobed shapes
+      switch(m) {
+        case 0:  return 0.3732 * ct * (5*ct*ct - 3);                  // fz3
+        case 1:  return 0.4573 * st * (5*ct*ct - 1) * Math.cos(phi);  // fxz2
+        case -1: return 0.4573 * st * (5*ct*ct - 1) * Math.sin(phi);  // fyz2
+        case 2:  return 1.4453 * st*st * ct * Math.cos(2*phi);        // fz(x2-y2)
+        case -2: return 1.4453 * st*st * ct * Math.sin(2*phi);        // fxyz
+        case 3:  return 0.5901 * st*st*st * Math.cos(3*phi);          // fx(x2-3y2)
+        case -3: return 0.5901 * st*st*st * Math.sin(3*phi);          // fy(3x2-y2)
+      }
+      break;
+  }
+  return 0;
+}
+
+// Readable sub-orbital labels
+const SUB_LABELS = {
+  s: [{m:0, label:'s'}],
+  p: [{m:0, label:'pz'},{m:1, label:'px'},{m:-1, label:'py'}],
+  d: [{m:0, label:'dz\u00B2'},{m:1, label:'dxz'},{m:-1, label:'dyz'},{m:2, label:'dx\u00B2-y\u00B2'},{m:-2, label:'dxy'}],
+  f: [{m:0, label:'fz\u00B3'},{m:1, label:'fxz\u00B2'},{m:-1, label:'fyz\u00B2'},{m:2, label:'fz(x\u00B2-y\u00B2)'},{m:-2, label:'fxyz'},{m:3, label:'fx(x\u00B2-3y\u00B2)'},{m:-3, label:'fy(3x\u00B2-y\u00B2)'}]
+};
+
+// ==================== ORBITAL MESH GENERATION ====================
+// Color pairs for each sub-orbital when showing all simultaneously
+const MULTI_COLORS = [
+  [new THREE.Color(0.20,0.40,1.0), new THREE.Color(1.0,0.82,0.10)],  // blue/yellow
+  [new THREE.Color(0.90,0.20,0.25), new THREE.Color(1.0,0.55,0.20)], // red/orange
+  [new THREE.Color(0.15,0.75,0.40), new THREE.Color(0.20,0.85,0.85)],// green/cyan
+  [new THREE.Color(0.70,0.20,0.90), new THREE.Color(0.95,0.50,0.80)],// purple/pink
+  [new THREE.Color(0.90,0.75,0.10), new THREE.Color(0.40,0.70,0.20)],// gold/lime
+  [new THREE.Color(0.10,0.60,0.90), new THREE.Color(0.80,0.30,0.60)],// sky/magenta
+  [new THREE.Color(0.95,0.45,0.10), new THREE.Color(0.20,0.50,0.80)],// tangerine/steel
+];
+
+// Creates a single orbital lobe mesh using |Y|^power for elongated shapes
+function createSingleOrbitalMesh(l, m, scale, posColor, negColor) {
+  const group = new THREE.Group();
+  const NT = 80, NP = 160;
+  const POWER = 1.5; // elongation power: >1 makes lobes more pointed (textbook-like)
+
+  // First pass: find max |Y| for normalization
+  let maxAbsY = 0;
+  for (let i = 0; i <= NT; i++) {
+    const theta = (i / NT) * Math.PI;
+    for (let j = 0; j <= NP; j += 4) { // sparse sampling for max
+      const phi = (j / NP) * 2 * Math.PI;
+      const absY = Math.abs(realY(l, m, theta, phi));
+      if (absY > maxAbsY) maxAbsY = absY;
+    }
+  }
+  if (maxAbsY < 1e-6) return group;
+
+  // Pre-compute grid with normalized, powered radii
+  const grid = [];
+  const rThreshold = 0.03 * scale;
+
+  for (let i = 0; i <= NT; i++) {
+    const row = [];
+    const theta = (i / NT) * Math.PI;
+    const st = Math.sin(theta), ct = Math.cos(theta);
+    for (let j = 0; j <= NP; j++) {
+      const phi = (j / NP) * 2 * Math.PI;
+      const Y = realY(l, m, theta, phi);
+      const normalized = Math.abs(Y) / maxAbsY;                  // 0..1
+      const r = Math.pow(normalized, POWER) * scale;              // elongated shape
+      const cp = Math.cos(phi), sp = Math.sin(phi);
+      row.push({
+        pos: [r * st * cp, r * ct, r * st * sp],
+        r, Y, theta, phi
+      });
+    }
+    grid.push(row);
+  }
+
+  // Build separate meshes for positive and negative phases
+  const phases = [
+    { test: v => v.Y > 0, color: posColor },
+    { test: v => v.Y < 0, color: negColor }
+  ];
+  if (l === 0) { phases.length = 1; phases[0].test = () => true; }
+
+  for (const phase of phases) {
+    const verts = [];
+    const idxs = [];
+    const vmap = new Map();
+
+    function addV(i, j) {
+      const key = i * (NP + 1) + j;
+      if (vmap.has(key)) return vmap.get(key);
+      const vi = verts.length / 3;
+      const p = grid[i][j].pos;
+      verts.push(p[0], p[1], p[2]);
+      vmap.set(key, vi);
+      return vi;
+    }
+
+    for (let i = 0; i < NT; i++) {
+      for (let j = 0; j < NP; j++) {
+        const a = grid[i][j], b = grid[i+1][j], c = grid[i][j+1], d = grid[i+1][j+1];
+        if (phase.test(a) && phase.test(b) && phase.test(c) &&
+            a.r > rThreshold && b.r > rThreshold && c.r > rThreshold) {
+          idxs.push(addV(i,j), addV(i+1,j), addV(i,j+1));
+        }
+        if (phase.test(b) && phase.test(d) && phase.test(c) &&
+            b.r > rThreshold && d.r > rThreshold && c.r > rThreshold) {
+          idxs.push(addV(i+1,j), addV(i+1,j+1), addV(i,j+1));
+        }
+      }
+    }
+
+    if (idxs.length === 0) continue;
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+    geometry.setIndex(idxs);
+    geometry.computeVertexNormals();
+
+    const material = new THREE.MeshStandardMaterial({
+      color: phase.color,
+      side: THREE.DoubleSide,
+      roughness: 0.28,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.90
+    });
+    group.add(new THREE.Mesh(geometry, material));
+  }
+
+  return group;
+}
+
+// Create mesh for a single orbital (l, m)
+function createOrbitalMesh(l, m, scale) {
+  const group = new THREE.Group();
+  group.add(createSingleOrbitalMesh(l, m, scale,
+    new THREE.Color(0.20, 0.40, 1.0),
+    new THREE.Color(1.0, 0.82, 0.10)));
+
+  // Nucleus
+  const nGeo = new THREE.SphereGeometry(0.04, 16, 16);
+  const nMat = new THREE.MeshStandardMaterial({color:0xffffff, emissive:0xaaaaff, emissiveIntensity:0.5});
+  group.add(new THREE.Mesh(nGeo, nMat));
+  return group;
+}
+
+// Create mesh showing ALL sub-orbitals simultaneously (e.g., px+py+pz)
+function createAllSubOrbitalsMesh(l, scale) {
+  const group = new THREE.Group();
+  const lChar = 'spdf'[l];
+  const subs = SUB_LABELS[lChar];
+
+  // Reduce opacity and scale when showing multiple
+  const subScale = scale * (l <= 1 ? 1.0 : 0.85);
+  const opacity = l <= 1 ? 0.75 : 0.6;
+
+  subs.forEach((sub, idx) => {
+    const colors = MULTI_COLORS[idx % MULTI_COLORS.length];
+    const mesh = createSingleOrbitalMesh(l, sub.m, subScale, colors[0], colors[1]);
+    mesh.traverse(child => {
+      if (child.material) {
+        child.material.opacity = opacity;
+        child.material.transparent = true;
+      }
+    });
+    group.add(mesh);
+  });
+
+  // Nucleus
+  const nGeo = new THREE.SphereGeometry(0.05, 16, 16);
+  const nMat = new THREE.MeshStandardMaterial({color:0xffffff, emissive:0xffffff, emissiveIntensity:0.8});
+  group.add(new THREE.Mesh(nGeo, nMat));
+  return group;
+}
+
+// ==================== THREE.JS SCENE ====================
+let scene, camera, renderer, controls, orbitalGroup, animId;
+let sceneInitialized = false;
+const container = document.getElementById('three-container');
+
+function initScene() {
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x080818);
+
+  // Use container dimensions
+  const w = container.clientWidth || window.innerWidth;
+  const h = container.clientHeight || window.innerHeight;
+
+  camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100);
+  camera.position.set(3, 2.2, 3.5);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(w, h);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.4;
+  container.appendChild(renderer.domElement);
+
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.05;
+  controls.autoRotate = true;
+  controls.autoRotateSpeed = 1.2;
+  controls.minDistance = 1;
+  controls.maxDistance = 15;
+
+  // Lighting: balanced for both blue and yellow visibility
+  scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+
+  const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.9);
+  dirLight1.position.set(5, 8, 5);
+  scene.add(dirLight1);
+
+  const dirLight2 = new THREE.DirectionalLight(0xffeedd, 0.4);
+  dirLight2.position.set(-4, 2, -6);
+  scene.add(dirLight2);
+
+  const dirLight3 = new THREE.DirectionalLight(0xddddff, 0.3);
+  dirLight3.position.set(0, -5, 3);
+  scene.add(dirLight3);
+
+  // Axes
+  createAxes();
+
+  // Grid
+  const gridHelper = new THREE.GridHelper(4, 8, 0x1a1a3a, 0x0e0e25);
+  gridHelper.position.y = -1.5;
+  scene.add(gridHelper);
+
+  window.addEventListener('resize', onResize);
+  sceneInitialized = true;
+}
+
+function createAxes() {
+  const axLen = 1.8;
+  const colors = [0xff4444, 0x44ff44, 0x4488ff];
+  const dirs = [new THREE.Vector3(1,0,0), new THREE.Vector3(0,1,0), new THREE.Vector3(0,0,1)];
+  const labels = ['X','Y','Z'];
+
+  for (let i = 0; i < 3; i++) {
+    // Positive
+    const pts = [new THREE.Vector3(0,0,0), dirs[i].clone().multiplyScalar(axLen)];
+    scene.add(new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({color: colors[i], transparent: true, opacity: 0.35})
+    ));
+    // Negative
+    const ptsN = [new THREE.Vector3(0,0,0), dirs[i].clone().multiplyScalar(-axLen)];
+    scene.add(new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(ptsN),
+      new THREE.LineBasicMaterial({color: colors[i], transparent: true, opacity: 0.12})
+    ));
+
+    // Axis label sprites
+    const canvas = document.createElement('canvas');
+    canvas.width = 64; canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#' + colors[i].toString(16).padStart(6,'0');
+    ctx.font = 'bold 48px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(labels[i], 32, 32);
+    const tex = new THREE.CanvasTexture(canvas);
+    const spriteMat = new THREE.SpriteMaterial({map: tex, transparent: true, opacity: 0.6});
+    const sprite = new THREE.Sprite(spriteMat);
+    sprite.position.copy(dirs[i].clone().multiplyScalar(axLen + 0.2));
+    sprite.scale.set(0.3, 0.3, 0.3);
+    scene.add(sprite);
+  }
+}
+
+function onResize() {
+  if (!renderer) return;
+  const w = container.clientWidth || window.innerWidth;
+  const h = container.clientHeight || window.innerHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+}
+
+function startAnimation() {
+  if (animId) return; // already running
+  function loop() {
+    animId = requestAnimationFrame(loop);
+    if (controls) controls.update();
+    if (renderer && scene && camera) renderer.render(scene, camera);
+  }
+  loop();
+}
+
+function stopAnimation() {
+  if (animId) {
+    cancelAnimationFrame(animId);
+    animId = null;
+  }
+}
+
+function clearOrbital() {
+  if (orbitalGroup) {
+    scene.remove(orbitalGroup);
+    orbitalGroup.traverse(child => {
+      if (child.geometry) child.geometry.dispose();
+      if (child.material) {
+        if (child.material.map) child.material.map.dispose();
+        child.material.dispose();
+      }
+    });
+    orbitalGroup = null;
+  }
+}
+
+function showOrbitalInScene(l, m, scale) {
+  clearOrbital();
+  orbitalGroup = createOrbitalMesh(l, m, scale || 1.5);
+  scene.add(orbitalGroup);
+  camera.position.set(3, 2.2, 3.5);
+  controls.target.set(0, 0, 0);
+  controls.update();
+}
+
+function showAllSubOrbitalsInScene(l, scale) {
+  clearOrbital();
+  orbitalGroup = createAllSubOrbitalsMesh(l, scale || 1.5);
+  scene.add(orbitalGroup);
+  camera.position.set(3.5, 2.5, 4);
+  controls.target.set(0, 0, 0);
+  controls.update();
+}
+
+// ==================== PERIODIC TABLE UI ====================
+function buildPeriodicTable() {
+  const grid = document.getElementById('pt-grid');
+  grid.innerHTML = '';
+
+  for (const el of ELEMENTS) {
+    const cell = document.createElement('div');
+    cell.className = `el-cell cat-${el.cat}`;
+    cell.style.gridRow = el.row;
+    cell.style.gridColumn = el.col;
+    cell.innerHTML = `<span class="z">${el.z}</span><span class="sym">${el.symbol}</span><span class="nm">${el.name}</span>`;
+    cell.addEventListener('click', () => openElement(el.z));
+    grid.appendChild(cell);
+  }
+
+  // Lanthanide/Actinide markers
+  const mkLn = document.createElement('div');
+  mkLn.className = 'el-placeholder';
+  mkLn.style.gridRow = '6'; mkLn.style.gridColumn = '3';
+  mkLn.textContent = '57-71';
+  grid.appendChild(mkLn);
+
+  const mkAc = document.createElement('div');
+  mkAc.className = 'el-placeholder';
+  mkAc.style.gridRow = '7'; mkAc.style.gridColumn = '3';
+  mkAc.textContent = '89-103';
+  grid.appendChild(mkAc);
+
+  const lnLabel = document.createElement('div');
+  lnLabel.className = 'el-placeholder';
+  lnLabel.style.gridRow = '9'; lnLabel.style.gridColumn = '1 / 3';
+  lnLabel.textContent = 'Lantanitler'; lnLabel.style.fontSize = '0.5rem';
+  grid.appendChild(lnLabel);
+
+  const acLabel = document.createElement('div');
+  acLabel.className = 'el-placeholder';
+  acLabel.style.gridRow = '10'; acLabel.style.gridColumn = '1 / 3';
+  acLabel.textContent = 'Aktinitler'; acLabel.style.fontSize = '0.5rem';
+  grid.appendChild(acLabel);
+
+  // Legend
+  const legend = document.getElementById('legend');
+  legend.innerHTML = '';
+  for (const [key, name] of Object.entries(CAT_NAMES)) {
+    const span = document.createElement('span');
+    span.className = `cat-${key}`;
+    span.textContent = name;
+    legend.appendChild(span);
+  }
+}
+
+// ==================== ELEMENT VIEW ====================
+let currentElement = null;
+let currentOrbitals = [];
+let currentOrbitalIdx = 0;
+let currentSubIdx = 0;
+let showAllMode = false;
+
+function openElement(z) {
+  currentElement = elMap[z];
+  if (!currentElement) return;
+
+  document.getElementById('periodic-view').style.display = 'none';
+  document.getElementById('orbital-view').classList.add('active');
+
+  if (!sceneInitialized) {
+    // Small delay to ensure container has dimensions
+    requestAnimationFrame(() => {
+      initScene();
+      startAnimation();
+      finishOpen(z);
+    });
+  } else {
+    startAnimation();
+    onResize();
+    finishOpen(z);
+  }
+}
+
+function finishOpen(z) {
+  buildInfoPanel(z);
+  currentOrbitals = getOccupiedOrbitals(z);
+  buildOrbitalSelector();
+  currentOrbitalIdx = currentOrbitals.length - 1;
+  currentSubIdx = 0;
+  selectOrbital(currentOrbitalIdx);
+}
+
+function buildInfoPanel(z) {
+  const el = elMap[z];
+  const config = getElectronConfig(z);
+  const natural = NATURAL[z] || el.symbol;
+  const catName = CAT_NAMES[el.cat] || 'Bilinmiyor';
+
+  const configFormatted = config.replace(/(\d)([spdf])(\d+)/g, (match, n, l, e) => {
+    const sup = {'0':'\u2070','1':'\u00B9','2':'\u00B2','3':'\u00B3','4':'\u2074',
+      '5':'\u2075','6':'\u2076','7':'\u2077','8':'\u2078','9':'\u2079'};
+    return `${n}${l}${e.split('').map(d => sup[d]||d).join('')}`;
+  });
+
+  const catColors = {
+    am:'rgba(255,107,107,0.3)',ae:'rgba(255,169,77,0.3)',tm:'rgba(255,212,59,0.25)',
+    pt:'rgba(105,219,124,0.25)',ml:'rgba(78,205,196,0.25)',rn:'rgba(102,217,232,0.25)',
+    hl:'rgba(116,192,252,0.3)',ng:'rgba(177,151,252,0.3)',ln:'rgba(247,131,172,0.25)',
+    ac:'rgba(229,153,247,0.25)',uk:'rgba(173,181,189,0.2)'
+  };
+
+  document.getElementById('info-panel').innerHTML = `
+    <div class="el-header">
+      <div class="el-symbol-box" style="background:${catColors[el.cat]||'rgba(100,100,100,0.3)'}">
+        <span style="font-size:0.6rem;opacity:0.6">${el.z}</span>
+        <span>${el.symbol}</span>
+      </div>
+      <div>
+        <div class="el-name">${el.name}</div>
+        <div class="el-z">${catName}</div>
+      </div>
+    </div>
+    <div class="info-row"><span class="label">Atom Numarasi</span><span class="value">${el.z}</span></div>
+    <div class="info-row"><span class="label">Elektron Dizilimi</span><span class="value" style="font-size:0.7rem;word-break:break-all">${configFormatted}</span></div>
+    <div class="info-row"><span class="label">Periyot / Grup</span><span class="value">${el.row<=7?el.row:(el.row===9?6:7)} / ${el.col}</span></div>
+    <div class="natural-form">
+      <div class="nf-label">Dogadaki En Yaygin Hali</div>
+      <div class="nf-value">${natural}</div>
+    </div>
+  `;
+}
+
+function buildOrbitalSelector() {
+  const sel = document.getElementById('orbital-selector');
+  sel.innerHTML = '';
+  const seen = new Set();
+  for (let i = 0; i < currentOrbitals.length; i++) {
+    const key = currentOrbitals[i].label;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const btn = document.createElement('button');
+    btn.className = 'orb-btn';
+    btn.textContent = key;
+    btn.dataset.idx = i;
+    btn.addEventListener('click', () => {
+      currentOrbitalIdx = parseInt(btn.dataset.idx);
+      currentSubIdx = 0;
+      selectOrbital(currentOrbitalIdx);
+    });
+    sel.appendChild(btn);
+  }
+}
+
+function selectOrbital(idx) {
+  const orb = currentOrbitals[idx];
+  if (!orb) return;
+  showAllMode = false;
+
+  document.querySelectorAll('.orb-btn').forEach(btn => {
+    btn.classList.toggle('active', parseInt(btn.dataset.idx) === idx);
+  });
+
+  const subs = SUB_LABELS[orb.lChar];
+  if (subs.length > 1) {
+    document.getElementById('sub-orbital-nav').style.display = 'flex';
+    document.getElementById('sub-all').classList.remove('active');
+    updateSubOrbital();
+  } else {
+    document.getElementById('sub-orbital-nav').style.display = 'none';
+    showOrbitalInScene(orb.l, 0, 1.5);
+  }
+}
+
+function updateSubOrbital() {
+  if (showAllMode) return;
+  const orb = currentOrbitals[currentOrbitalIdx];
+  const subs = SUB_LABELS[orb.lChar];
+  if (currentSubIdx < 0) currentSubIdx = subs.length - 1;
+  if (currentSubIdx >= subs.length) currentSubIdx = 0;
+  const sub = subs[currentSubIdx];
+  document.getElementById('sub-orbital-label').textContent = `${orb.n}${sub.label}`;
+  showOrbitalInScene(orb.l, sub.m, 1.5);
+}
+
+function toggleShowAll() {
+  const orb = currentOrbitals[currentOrbitalIdx];
+  if (!orb) return;
+  showAllMode = !showAllMode;
+  document.getElementById('sub-all').classList.toggle('active', showAllMode);
+  if (showAllMode) {
+    document.getElementById('sub-orbital-label').textContent = `${orb.n}${orb.lChar} (tumu)`;
+    showAllSubOrbitalsInScene(orb.l, 1.5);
+  } else {
+    updateSubOrbital();
+  }
+}
+
+// ==================== EVENT HANDLERS ====================
+document.getElementById('back-btn').addEventListener('click', () => {
+  document.getElementById('orbital-view').classList.remove('active');
+  document.getElementById('periodic-view').style.display = 'flex';
+  stopAnimation();
+});
+
+document.getElementById('sub-prev').addEventListener('click', () => {
+  showAllMode = false;
+  document.getElementById('sub-all').classList.remove('active');
+  currentSubIdx--;
+  updateSubOrbital();
+});
+
+document.getElementById('sub-next').addEventListener('click', () => {
+  showAllMode = false;
+  document.getElementById('sub-all').classList.remove('active');
+  currentSubIdx++;
+  updateSubOrbital();
+});
+
+document.getElementById('sub-all').addEventListener('click', toggleShowAll);
+
+document.addEventListener('keydown', (e) => {
+  if (!document.getElementById('orbital-view').classList.contains('active')) return;
+  if (e.key === 'ArrowLeft') { currentSubIdx--; updateSubOrbital(); }
+  if (e.key === 'ArrowRight') { currentSubIdx++; updateSubOrbital(); }
+  if (e.key === 'Escape') document.getElementById('back-btn').click();
+});
+
+// ==================== INIT ====================
+buildPeriodicTable();
+</script>
+</body>
+</html>

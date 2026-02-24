@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "orbital-viewer",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["serve", "C:/Users/tahah/Desktop/claude-projects/orbital-viewer", "-p", "3500", "--no-clipboard"],
+      "port": 3500
+    }
+  ]
+}
